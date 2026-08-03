@@ -3,11 +3,9 @@ import json
 import time
 
 KINDS = (
-    "category.create",
-    "channel.create",
-    "topic.create",
-    "topic.status",
-    "comment.create",
+    "board.create",
+    "thread.create",
+    "post.create",
 )
 
 

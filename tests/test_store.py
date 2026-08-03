@@ -7,48 +7,36 @@ def make_store():
 
 def test_dedup_by_event_id():
     s = make_store()
-    e = events.make_event("category.create", "node", {"id": "c1", "name": "Dev"}, created_at=1.0)
+    e = events.make_event("board.create", "node", {"id": "b1", "name": "Dev"}, created_at=1.0)
     assert s.ingest(e) is True
     assert s.has_event(e["id"]) is True
     assert s.ingest(e) is False
-    assert len(s.categories()) == 1
+    assert len(s.boards()) == 1
 
 
 def test_full_ingest_flow():
     s = make_store()
-    first = events.make_event("category.create", "node", {"id": "cat", "name": "Dev"}, created_at=1.0)
+    first = events.make_event("board.create", "node", {"id": "b", "name": "Dev"}, created_at=1.0)
     s.ingest(first)
-    ch = events.make_event(
-        "channel.create",
+    th = events.make_event(
+        "thread.create",
         "node",
-        {"id": "ch", "category_id": "cat", "name": "issues", "kind": "issue"},
+        {"id": "th", "board_id": "b", "title": "Hello", "author": "alice"},
         created_at=2.0,
     )
-    s.ingest(ch)
-    tp = events.make_event(
-        "topic.create",
+    s.ingest(th)
+    po = events.make_event(
+        "post.create",
         "node",
-        {"id": "tp", "channel_id": "ch", "title": "Hello", "author": "alice"},
+        {"id": "po", "thread_id": "th", "body": "hi", "author": "bob"},
         created_at=3.0,
     )
-    s.ingest(tp)
-    cm = events.make_event(
-        "comment.create",
-        "node",
-        {"id": "cm", "topic_id": "tp", "body": "hi", "author": "bob"},
-        created_at=4.0,
-    )
-    s.ingest(cm)
+    s.ingest(po)
 
-    assert s.categories()[0]["name"] == "Dev"
-    assert s.channels("cat")[0]["kind"] == "issue"
-    topic = s.topics("ch")[0]
-    assert topic["title"] == "Hello"
-    assert s.comments("tp")[0]["body"] == "hi"
-
-    st = events.make_event("topic.status", "node", {"id": "tp", "status": "closed"}, created_at=5.0)
-    s.ingest(st)
-    assert s.topic("tp")["status"] == "closed"
+    assert s.boards()[0]["name"] == "Dev"
+    thread = s.threads("b")[0]
+    assert thread["title"] == "Hello"
+    assert s.posts("th")[0]["body"] == "hi"
 
 
 def test_meta_and_peers():

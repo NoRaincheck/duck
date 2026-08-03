@@ -36,16 +36,16 @@ async def test_live_gossip_between_two_nodes():
     try:
         await connect_pair(a, b)
 
-        a.publish("category.create", {"id": "cat", "name": "Dev"})
-        await wait_for(lambda: b.store.category("cat") is not None)
-        assert b.store.category("cat")["name"] == "Dev"
+        a.publish("board.create", {"id": "b", "name": "Dev"})
+        await wait_for(lambda: b.store.board("b") is not None)
+        assert b.store.board("b")["name"] == "Dev"
 
         b.publish(
-            "topic.create",
-            {"id": "tp", "channel_id": "ch", "title": "Hello", "author": "beta"},
+            "thread.create",
+            {"id": "th", "board_id": "b", "title": "Hello", "author": "beta"},
         )
-        await wait_for(lambda: a.store.topic("tp") is not None)
-        assert a.store.topic("tp")["title"] == "Hello"
+        await wait_for(lambda: a.store.thread("th") is not None)
+        assert a.store.thread("th")["title"] == "Hello"
     finally:
         await a.stop()
         await b.stop()
@@ -56,17 +56,17 @@ async def test_history_sync_on_connect():
     a = await make_node("alpha")
     b = await make_node("beta")
     try:
-        a.publish("category.create", {"id": "cat", "name": "History"})
+        a.publish("board.create", {"id": "b", "name": "History"})
         a.publish(
-            "comment.create",
-            {"id": "cm", "topic_id": "tp", "body": "before connect", "author": "alpha"},
+            "post.create",
+            {"id": "po", "thread_id": "th", "body": "before connect", "author": "alpha"},
         )
 
         await connect_pair(a, b)
 
-        await wait_for(lambda: b.store.category("cat") is not None)
-        await wait_for(lambda: b.store.comments("tp") != [])
-        assert b.store.comments("tp")[0]["body"] == "before connect"
+        await wait_for(lambda: b.store.board("b") is not None)
+        await wait_for(lambda: b.store.posts("th") != [])
+        assert b.store.posts("th")[0]["body"] == "before connect"
     finally:
         await a.stop()
         await b.stop()
@@ -81,15 +81,15 @@ async def test_self_heal_after_disconnect():
         await connect_pair(a, b)
         await connect_pair(a, c)
 
-        a.publish("category.create", {"id": "cat", "name": "Mesh"})
-        await wait_for(lambda: b.store.category("cat") is not None and c.store.category("cat") is not None)
+        a.publish("board.create", {"id": "b", "name": "Mesh"})
+        await wait_for(lambda: b.store.board("b") is not None and c.store.board("b") is not None)
 
         await b.stop()
         await wait_for(lambda: b.identity.node_id not in a.mesh.sessions)
 
-        a.publish("topic.create", {"id": "tp", "channel_id": "ch", "title": "After drop", "author": "alpha"})
-        await wait_for(lambda: c.store.topic("tp") is not None)
-        assert c.store.topic("tp")["title"] == "After drop"
+        a.publish("thread.create", {"id": "th", "board_id": "b", "title": "After drop", "author": "alpha"})
+        await wait_for(lambda: c.store.thread("th") is not None)
+        assert c.store.thread("th")["title"] == "After drop"
     finally:
         await a.stop()
         await c.stop()

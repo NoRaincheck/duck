@@ -8,7 +8,7 @@ from duck import node as node_mod, server, service
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="duck", description="Duck - a forum-based LAN messenger")
+    p = argparse.ArgumentParser(prog="duck", description="Duck - a 4chan-style LAN messenger")
     p.add_argument("--name", help="display name announced on the LAN")
     p.add_argument("--store", default="duck.db", help="SQLite database file")
     p.add_argument("--relay-port", type=int, default=0, help="relay TCP port (default: random)")
@@ -20,30 +20,21 @@ def build_parser() -> argparse.ArgumentParser:
     run = sub.add_parser("run", help="run the web UI server")
     run.add_argument("--http", default="127.0.0.1:9080", help="bind address for the web UI")
 
-    sub.add_parser("list", help="list the forum hierarchy")
+    sub.add_parser("list", help="list boards and their threads")
     sub.add_parser("peers", help="list discovered peers")
 
-    cc = sub.add_parser("create-category", help="create a category")
-    cc.add_argument("name")
+    cb = sub.add_parser("create-board", help="create a board")
+    cb.add_argument("name")
+    cb.add_argument("--about", default="")
 
-    ch = sub.add_parser("create-channel", help="create a channel")
-    ch.add_argument("category_id")
-    ch.add_argument("name")
-    ch.add_argument("--kind", choices=service.CHANNEL_KINDS, default="announcement")
-    ch.add_argument("--about", default="")
+    th = sub.add_parser("post", help="start a thread in a board")
+    th.add_argument("board_id")
+    th.add_argument("title")
+    th.add_argument("--body", default="")
 
-    tp = sub.add_parser("post", help="create a topic")
-    tp.add_argument("channel_id")
-    tp.add_argument("title")
-    tp.add_argument("--body", default="")
-
-    cm = sub.add_parser("comment", help="comment on a topic")
-    cm.add_argument("topic_id")
-    cm.add_argument("body")
-
-    st = sub.add_parser("status", help="set a topic's status")
-    st.add_argument("topic_id")
-    st.add_argument("status", choices=service.TOPIC_STATUSES)
+    rp = sub.add_parser("reply", help="reply with a post in a thread")
+    rp.add_argument("thread_id")
+    rp.add_argument("body")
     return p
 
 
@@ -72,14 +63,12 @@ async def _start(args, n, min_wait: float = 0.0) -> None:
         await asyncio.sleep(wait)
 
 
-def _hierarchy(svc) -> str:
+def _tree(svc) -> str:
     lines = []
-    for cat in svc.list_categories():
-        lines.append(f"[category] {cat['name']}  ({cat['about']})")
-        for ch in svc.list_channels(cat["id"]):
-            lines.append(f"  [channel] {ch['name']} ({ch['kind']})  {ch['id']}")
-            for t in svc.list_topics(ch["id"]):
-                lines.append(f"    [topic] {t['title']} ({t['status']}) by {t['author']}  {t['id']}")
+    for board in svc.list_boards():
+        lines.append(f"[board] {board['name']}  ({board['about']})  {board['id']}")
+        for t in svc.list_threads(board["id"]):
+            lines.append(f"  [thread] {t['title']} by {t['author']}  {t['id']}")
     return "\n".join(lines) or "(empty)"
 
 
@@ -106,7 +95,7 @@ async def cmd_list(args) -> int:
     svc = service.Service(n)
     try:
         await _start(args, n)
-        print(_hierarchy(svc))
+        print(_tree(svc))
     finally:
         await n.stop()
     return 0
@@ -139,26 +128,16 @@ async def _one_shot(args, action) -> int:
     return 0
 
 
-async def cmd_create_category(args) -> int:
-    return await _one_shot(args, lambda svc: svc.create_category(args.name))
-
-
-async def cmd_create_channel(args) -> int:
-    return await _one_shot(
-        args, lambda svc: svc.create_channel(args.category_id, args.name, args.kind, args.about)
-    )
+async def cmd_create_board(args) -> int:
+    return await _one_shot(args, lambda svc: svc.create_board(args.name, args.about))
 
 
 async def cmd_post(args) -> int:
-    return await _one_shot(args, lambda svc: svc.create_topic(args.channel_id, args.title, args.body))
+    return await _one_shot(args, lambda svc: svc.create_thread(args.board_id, args.title, args.body))
 
 
-async def cmd_comment(args) -> int:
-    return await _one_shot(args, lambda svc: svc.create_comment(args.topic_id, args.body))
-
-
-async def cmd_status(args) -> int:
-    return await _one_shot(args, lambda svc: svc.set_topic_status(args.topic_id, args.status))
+async def cmd_reply(args) -> int:
+    return await _one_shot(args, lambda svc: svc.create_post(args.thread_id, args.body))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -167,10 +146,8 @@ def main(argv: list[str] | None = None) -> int:
         "run": cmd_run,
         "list": cmd_list,
         "peers": cmd_peers,
-        "create-category": cmd_create_category,
-        "create-channel": cmd_create_channel,
+        "create-board": cmd_create_board,
         "post": cmd_post,
-        "comment": cmd_comment,
-        "status": cmd_status,
+        "reply": cmd_reply,
     }
     return asyncio.run(commands[args.cmd](args))

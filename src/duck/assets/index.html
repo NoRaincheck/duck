@@ -10,36 +10,26 @@
 <div id="peers">peers: loading...</div>
 <hr>
 <div>
-  <h2>Categories</h2>
-  <div id="cats"></div>
-  <form id="catform"><input name="name" placeholder="name"><input name="about" placeholder="about"><button>+ category</button></form>
-  <h2 id="chan-title" hidden>Channels</h2>
-  <div id="chans"></div>
-  <form id="chanform" hidden>
-    <input name="category_id" type="hidden">
-    <input name="name" placeholder="channel name">
-    <select name="kind">
-      <option>announcement</option><option>issue</option><option>pull_request</option>
-    </select>
-    <input name="about" placeholder="about"><button>+ channel</button>
+  <h2>Boards</h2>
+  <div id="boards"></div>
+  <form id="boardform"><input name="name" placeholder="name"><input name="about" placeholder="about"><button>+ board</button></form>
+</div>
+<div>
+  <h2 id="thread-title" hidden>Threads</h2>
+  <div id="threads"></div>
+  <form id="threadform" hidden>
+    <input name="board_id" type="hidden">
+    <input name="title" placeholder="title"><textarea name="body" placeholder="body"></textarea><button>+ thread</button>
   </form>
 </div>
 <div>
-  <h2 id="topic-title" hidden>Topics</h2>
-  <div id="topics"></div>
-  <form id="topicform" hidden>
-    <input name="channel_id" type="hidden">
-    <input name="title" placeholder="title"><textarea name="body" placeholder="body"></textarea><button>+ topic</button>
-  </form>
-</div>
-<div>
-  <div id="topic"></div>
-  <form id="commentform" hidden>
-    <input name="topic_id" type="hidden"><textarea name="body" placeholder="comment"></textarea><button>+ comment</button>
+  <div id="thread"></div>
+  <form id="postform" hidden>
+    <input name="thread_id" type="hidden"><textarea name="body" placeholder="reply"></textarea><button>+ reply</button>
   </form>
 </div>
 <script>
-const state = { cat: null, chan: null, topic: null };
+const state = { board: null, thread: null };
 const $ = (id) => document.getElementById(id);
 const esc = (s) => document.createTextNode(s ?? "");
 
@@ -68,77 +58,48 @@ async function refreshPeers() {
   $("peers").replaceChildren(el("span", {}, ["peers: "]), el("span", {}, ps.map(p => p.display_name).join(", ") || "none"));
 }
 
-function channelKindBadge(k) {
-  return ` [${k}]`;
-}
-
-async function renderCats() {
-  const cats = await api("/api/categories");
-  const list = cats.map(c => {
-    const link = el("a", { href: "#" }, [c.name]);
-    link.onclick = (e) => { e.preventDefault(); selectCategory(c.id); };
-    return el("li", {}, [link, " ", el("small", {}, [`(${c.about})`])]);
+async function renderBoards() {
+  const boards = await api("/api/boards");
+  const list = boards.map(b => {
+    const link = el("a", { href: "#" }, [b.name]);
+    link.onclick = (e) => { e.preventDefault(); selectBoard(b.id); };
+    return el("li", {}, [link, " ", el("small", {}, [`(${b.about})`])]);
   });
-  $("cats").replaceChildren(el("ul", {}, list));
+  $("boards").replaceChildren(el("ul", {}, list));
 }
 
-async function selectCategory(cid) {
-  state.cat = cid;
-  state.chan = null;
-  state.topic = null;
-  $("chanform").hidden = false;
-  $("chanform").category_id.value = cid;
-  $("chan-title").hidden = false;
-  const chans = await api(`/api/categories/${cid}/channels`);
-  const list = chans.map(ch => {
-    const link = el("a", { href: "#" }, [ch.name + channelKindBadge(ch.kind)]);
-    link.onclick = (e) => { e.preventDefault(); selectChannel(ch.id); };
+async function selectBoard(bid) {
+  state.board = bid;
+  state.thread = null;
+  $("threadform").hidden = false;
+  $("threadform").board_id.value = bid;
+  $("thread-title").hidden = false;
+  const threads = await api(`/api/boards/${bid}/threads`);
+  const list = threads.map(t => {
+    const link = el("a", { href: "#" }, [`${t.title} — by ${t.author}`]);
+    link.onclick = (e) => { e.preventDefault(); selectThread(t.id); };
     return el("li", {}, [link]);
   });
-  $("chans").replaceChildren(el("ul", {}, list));
-  $("topics").replaceChildren();
-  $("topic-title").hidden = true;
-  $("topic").replaceChildren();
-  $("commentform").hidden = true;
+  $("threads").replaceChildren(el("ul", {}, list));
+  $("thread").replaceChildren();
+  $("postform").hidden = true;
 }
 
-async function selectChannel(chid) {
-  state.chan = chid;
-  state.topic = null;
-  $("topicform").hidden = false;
-  $("topicform").channel_id.value = chid;
-  $("topic-title").hidden = false;
-  const topics = await api(`/api/channels/${chid}/topics`);
-  const list = topics.map(t => {
-    const link = el("a", { href: "#" }, [`${t.title} (${t.status}) by ${t.author}`]);
-    link.onclick = (e) => { e.preventDefault(); selectTopic(t.id); };
-    return el("li", {}, [link]);
-  });
-  $("topics").replaceChildren(el("ul", {}, list));
-  $("topic").replaceChildren();
-  $("commentform").hidden = true;
-}
-
-async function selectTopic(tid) {
-  state.topic = tid;
-  $("commentform").hidden = false;
-  $("commentform").topic_id.value = tid;
-  const t = await api(`/api/topics/${tid}`);
-  const comments = await api(`/api/topics/${tid}/comments`);
-  const statusBtn = el("button", {}, [`status: ${t.status} (toggle)`]);
-  statusBtn.onclick = async () => {
-    await api(`/api/topics/${tid}/status`, "POST", { status: t.status === "closed" ? "open" : "closed" });
-  };
+async function selectThread(tid) {
+  state.thread = tid;
+  $("postform").hidden = false;
+  $("postform").thread_id.value = tid;
+  const t = await api(`/api/threads/${tid}`);
+  const posts = await api(`/api/threads/${tid}/posts`);
   const title = el("h3", {}, [`${t.title} — by ${t.author}`]);
-  const body = el("p", {}, [t.body]);
-  const list = comments.map(c => el("li", {}, [el("b", {}, [c.author]), " ", c.body]));
-  $("topic").replaceChildren(title, body, statusBtn, el("ul", {}, list));
+  const op = el("p", {}, [t.body]);
+  const list = posts.map(p => el("li", {}, [el("b", {}, [p.author]), " ", p.body]));
+  $("thread").replaceChildren(title, op, el("ul", {}, list));
 }
 
-const forms = [["catform", "/api/categories", () => ({ name: $("catform").name.value, about: $("catform").about.value })],
-               ["chanform", "/api/channels", () => ({ category_id: $("chanform").category_id.value, name: $("chanform").name.value, kind: $("chanform").kind.value, about: $("chanform").about.value })],
-               ["topicform", "/api/topics", () => ({ channel_id: $("topicform").channel_id.value, title: $("topicform").title.value, body: $("topicform").body.value })],
-               ["commentform", "/api/comments", () => ({ topic_id: $("commentform").topic_id.value, body: $("commentform").body.value })]];
+const forms = [["boardform", "/api/boards", () => ({ name: $("boardform").name.value, about: $("boardform").about.value })],
+               ["threadform", "/api/threads", () => ({ board_id: $("threadform").board_id.value, title: $("threadform").title.value, body: $("threadform").body.value })],
+               ["postform", "/api/posts", () => ({ thread_id: $("postform").thread_id.value, body: $("postform").body.value })]];
 for (const [fid, path, read] of forms) {
   $(fid).onsubmit = async (e) => {
     e.preventDefault();
@@ -150,10 +111,9 @@ for (const [fid, path, read] of forms) {
 async function refreshAll() {
   await refreshInfo();
   await refreshPeers();
-  await renderCats();
-  if (state.cat) await selectCategory(state.cat);
-  if (state.chan) await selectChannel(state.chan);
-  if (state.topic) await selectTopic(state.topic);
+  await renderBoards();
+  if (state.board) await selectBoard(state.board);
+  if (state.thread) await selectThread(state.thread);
 }
 
 new EventSource("/api/events").onmessage = () => refreshAll();

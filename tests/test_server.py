@@ -34,38 +34,34 @@ async def test_api_and_gossip():
         assert r.status == 200
         assert (await r.json())["display_name"] == "me"
 
-        r = await client.post("/api/categories", json={"name": "Dev", "about": "eng"})
+        r = await client.post("/api/boards", json={"name": "Dev", "about": "eng"})
         assert r.status == 201
-        cat = await r.json()
-        assert cat["name"] == "Dev"
+        board = await r.json()
+        assert board["name"] == "Dev"
 
-        r = await client.post("/api/categories", json={"name": ""})
+        r = await client.post("/api/boards", json={"name": ""})
         assert r.status == 400
 
-        r = await client.post("/api/channels", json={"category_id": cat["id"], "name": "bugs", "kind": "issue"})
+        r = await client.post("/api/threads", json={"board_id": board["id"], "title": "Hello"})
         assert r.status == 201
-        chan = await r.json()
+        thread = await r.json()
 
-        r = await client.post("/api/channels", json={"category_id": cat["id"], "name": "x", "kind": "nope"})
+        r = await client.post("/api/threads", json={"board_id": "nope", "title": "x"})
         assert r.status == 400
 
-        r = await client.post("/api/topics", json={"channel_id": chan["id"], "title": "Bug here"})
-        assert r.status == 201
-        topic = await r.json()
-
-        r = await client.post("/api/comments", json={"topic_id": topic["id"], "body": "fixed"})
+        r = await client.post("/api/posts", json={"thread_id": thread["id"], "body": "first"})
         assert r.status == 201
 
-        r = await client.post(f"/api/topics/{topic['id']}/status", json={"status": "closed"})
+        r = await client.get(f"/api/threads/{thread['id']}")
         assert r.status == 200
-        assert (await r.json())["status"] == "closed"
+        assert (await r.json())["title"] == "Hello"
 
-        topics = await (await client.get(f"/api/channels/{chan['id']}/topics")).json()
-        assert topics[0]["status"] == "closed"
+        thread_r = await (await client.get(f"/api/boards/{board['id']}/threads")).json()
+        assert thread_r[0]["title"] == "Hello"
 
-        await wait_for(lambda: b.store.topic(topic["id"]) is not None)
-        assert b.store.topic(topic["id"])["title"] == "Bug here"
-        await wait_for(lambda: b.store.comments(topic["id"]) != [])
+        await wait_for(lambda: b.store.thread(thread["id"]) is not None)
+        assert b.store.thread(thread["id"])["title"] == "Hello"
+        await wait_for(lambda: b.store.posts(thread["id"]) != [])
     finally:
         await client.close()
         await ts.close()

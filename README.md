@@ -2,11 +2,11 @@
 
 A basic LAN messenger that is forum based.
 
-It is broken down hierarchically by:
+It is laid out like 4chan:
 
-1. Category
-2. Channel (Announcement, Issue, Pull Request)
-3. Topic - with comments (like GitHub)
+1. Board
+2. Thread
+3. Post (replies within a thread)
 
 It is a host/client, supports SQLite persistence, and discovers peers via UDP
 multicast, gossiping events into a self-healing mesh. No accounts, no cloud —
@@ -20,8 +20,8 @@ Every Duck node is both a host and a client (inspired by
 - **Discovery** — nodes announce themselves over UDP multicast
   (`239.255.77.77:45454`).
 - **Relay** — each node runs a TCP relay on a random free port.
-- **Gossip** — nodes connect to every peer, exchange events (categories,
-  channels, topics, comments), and deduplicate by event id, so the mesh
+- **Gossip** — nodes connect to every peer, exchange events (boards, threads,
+  posts), and deduplicate by event id, so the mesh
   converges on the same history and heals itself when nodes come and go.
 - **Identity** — a random node id is generated once and persisted, so a node is
   recognizably the same author across restarts. No accounts.
@@ -48,12 +48,10 @@ machine on the LAN that can reach the HTTP port.
 ## CLI
 
 ```
-duck list                      # print the forum hierarchy
-duck create-category Dev
-duck create-channel <cat_id> Dev-bugs --kind issue
-duck post <channel_id> "title" --body "..."
-duck comment <topic_id> "body"
-duck status <topic_id> closed
+duck list                      # print the boards and their threads
+duck create-board Dev --about "..."
+duck post <board_id> "title" --body "..."
+duck reply <thread_id> "body"
 duck peers                     # discovered nodes
 ```
 
@@ -65,11 +63,12 @@ Flags: `--name <display name>`, `--store <sqlite file>` (default `duck.db`),
 
 ```
 GET  /api/info                        node name, id, relay addr, version
-GET/POST /api/categories
-GET/POST /api/categories/{id}/channels
-GET/POST /api/channels/{id}/topics
-GET/POST /api/topics/{id}/comments
-POST /api/topics/{id}/status          {"status":"open|closed|merged"}
+GET/POST /api/boards
+GET /api/boards/{id}/threads
+GET /api/threads/{id}
+GET /api/threads/{id}/posts
+POST /api/threads                     {"board_id","title","body"}
+POST /api/posts                       {"thread_id","body"}
 GET  /api/peers
 GET  /api/events                      SSE stream of newly stored events
 ```

@@ -24,16 +24,13 @@ def create_app(node) -> web.Application:
 def add_routes(routes) -> None:
     routes.add_get("/api/info", info)
     routes.add_get("/api/events", sse)
-    routes.add_get("/api/categories", categories)
-    routes.add_post("/api/categories", create_category)
-    routes.add_get("/api/categories/{cid}/channels", channels)
-    routes.add_post("/api/channels", create_channel)
-    routes.add_get("/api/channels/{cid}/topics", topics)
-    routes.add_post("/api/topics", create_topic)
-    routes.add_post("/api/topics/{tid}/status", set_topic_status)
-    routes.add_get("/api/topics/{tid}/comments", comments)
-    routes.add_post("/api/comments", create_comment)
-    routes.add_get("/api/topics/{tid}", topic_detail)
+    routes.add_get("/api/boards", boards)
+    routes.add_post("/api/boards", create_board)
+    routes.add_get("/api/boards/{bid}/threads", threads)
+    routes.add_post("/api/threads", create_thread)
+    routes.add_get("/api/threads/{tid}", thread_detail)
+    routes.add_get("/api/threads/{tid}/posts", posts)
+    routes.add_post("/api/posts", create_post)
     routes.add_get("/api/peers", peers)
     routes.add_get("/", index)
 
@@ -61,71 +58,50 @@ async def index(request):
     return web.Response(text=INDEX_HTML, content_type="text/html")
 
 
-async def categories(request):
-    return _json(_svc(request).list_categories())
+async def boards(request):
+    return _json(_svc(request).list_boards())
 
 
-async def create_category(request):
+async def create_board(request):
     body = await _body(request)
     try:
-        row = _svc(request).create_category(body.get("name"), body.get("about", ""))
+        row = _svc(request).create_board(body.get("name"), body.get("about", ""))
     except ValueError as exc:
         return _json({"error": str(exc)}, status=400)
     return _json(row, status=201)
 
 
-async def channels(request):
-    return _json(_svc(request).list_channels(request.match_info["cid"]))
-
-
-async def create_channel(request):
-    body = await _body(request)
+async def threads(request):
     try:
-        row = _svc(request).create_channel(
-            body.get("category_id"), body.get("name"), body.get("kind"), body.get("about", "")
-        )
-    except ValueError as exc:
-        return _json({"error": str(exc)}, status=400)
-    return _json(row, status=201)
-
-
-async def topics(request):
-    return _json(_svc(request).list_topics(request.match_info["cid"]))
-
-
-async def create_topic(request):
-    body = await _body(request)
-    try:
-        row = _svc(request).create_topic(body.get("channel_id"), body.get("title"), body.get("body"))
-    except ValueError as exc:
-        return _json({"error": str(exc)}, status=400)
-    return _json(row, status=201)
-
-
-async def set_topic_status(request):
-    body = await _body(request)
-    try:
-        row = _svc(request).set_topic_status(request.match_info["tid"], body.get("status"))
-    except ValueError as exc:
-        return _json({"error": str(exc)}, status=400)
-    return _json(row)
-
-
-async def comments(request):
-    return _json(_svc(request).list_comments(request.match_info["tid"]))
-
-
-async def topic_detail(request):
-    try:
-        return _json(_svc(request).topic(request.match_info["tid"]))
+        return _json(_svc(request).list_threads(request.match_info["bid"]))
     except ValueError as exc:
         return _json({"error": str(exc)}, status=404)
 
 
-async def create_comment(request):
+async def create_thread(request):
     body = await _body(request)
     try:
-        row = _svc(request).create_comment(body.get("topic_id"), body.get("body"))
+        row = _svc(request).create_thread(body.get("board_id"), body.get("title"), body.get("body"))
+    except ValueError as exc:
+        return _json({"error": str(exc)}, status=400)
+    return _json(row, status=201)
+
+
+async def posts(request):
+    return _json(_svc(request).list_posts(request.match_info["tid"]))
+
+
+async def thread_detail(request):
+    try:
+        return _json(_svc(request).thread(request.match_info["tid"]))
+    except ValueError as exc:
+        return _json({"error": str(exc)}, status=404)
+
+
+async def create_post(request):
+    body = await _body(request)
+    try:
+        row = _svc(request).create_post(body.get("thread_id"), body.get("body"))
     except ValueError as exc:
         return _json({"error": str(exc)}, status=400)
     return _json(row, status=201)

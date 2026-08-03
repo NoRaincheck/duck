@@ -11,35 +11,25 @@ CREATE TABLE IF NOT EXISTS events (
     created_at REAL NOT NULL,
     payload TEXT NOT NULL
 );
-CREATE TABLE IF NOT EXISTS categories (
+CREATE TABLE IF NOT EXISTS boards (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
     about TEXT NOT NULL DEFAULT '',
     created_at REAL NOT NULL,
     event_id TEXT NOT NULL
 );
-CREATE TABLE IF NOT EXISTS channels (
+CREATE TABLE IF NOT EXISTS threads (
     id TEXT PRIMARY KEY,
-    category_id TEXT NOT NULL,
-    name TEXT NOT NULL,
-    kind TEXT NOT NULL,
-    about TEXT NOT NULL DEFAULT '',
-    created_at REAL NOT NULL,
-    event_id TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS topics (
-    id TEXT PRIMARY KEY,
-    channel_id TEXT NOT NULL,
+    board_id TEXT NOT NULL,
     title TEXT NOT NULL,
     body TEXT NOT NULL DEFAULT '',
     author TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'open',
     created_at REAL NOT NULL,
     event_id TEXT NOT NULL
 );
-CREATE TABLE IF NOT EXISTS comments (
+CREATE TABLE IF NOT EXISTS posts (
     id TEXT PRIMARY KEY,
-    topic_id TEXT NOT NULL,
+    thread_id TEXT NOT NULL,
     body TEXT NOT NULL,
     author TEXT NOT NULL,
     created_at REAL NOT NULL,
@@ -135,16 +125,12 @@ class Store:
         payload = event["payload"]
         created_at = event["created_at"]
         event_id = event["id"]
-        if kind == "category.create":
-            self._create_category(payload, created_at, event_id)
-        elif kind == "channel.create":
-            self._create_channel(payload, created_at, event_id)
-        elif kind == "topic.create":
-            self._create_topic(payload, created_at, event_id)
-        elif kind == "topic.status":
-            self._set_topic_status(payload, created_at)
-        elif kind == "comment.create":
-            self._create_comment(payload, created_at, event_id)
+        if kind == "board.create":
+            self._create_board(payload, created_at, event_id)
+        elif kind == "thread.create":
+            self._create_thread(payload, created_at, event_id)
+        elif kind == "post.create":
+            self._create_post(payload, created_at, event_id)
         else:
             raise ValueError(f"unknown event kind: {kind}")
 
@@ -154,74 +140,54 @@ class Store:
         self.apply(event)
         return True
 
-    def _create_category(self, p: dict, created_at: float, event_id: str) -> None:
+    def _create_board(self, p: dict, created_at: float, event_id: str) -> None:
         with self._lock:
             self._conn.execute(
-                "INSERT OR IGNORE INTO categories (id, name, about, created_at, event_id) "
+                "INSERT OR IGNORE INTO boards (id, name, about, created_at, event_id) "
                 "VALUES (?, ?, ?, ?, ?)",
                 (p["id"], p["name"], p.get("about", ""), created_at, event_id),
             )
             self._conn.commit()
 
-    def _create_channel(self, p: dict, created_at: float, event_id: str) -> None:
+    def _create_thread(self, p: dict, created_at: float, event_id: str) -> None:
         with self._lock:
             self._conn.execute(
-                "INSERT OR IGNORE INTO channels (id, category_id, name, kind, about, created_at, event_id) "
+                "INSERT OR IGNORE INTO threads (id, board_id, title, body, author, created_at, event_id) "
                 "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (p["id"], p["category_id"], p["name"], p["kind"], p.get("about", ""), created_at, event_id),
+                (p["id"], p["board_id"], p["title"], p.get("body", ""), p.get("author", ""), created_at, event_id),
             )
             self._conn.commit()
 
-    def _create_topic(self, p: dict, created_at: float, event_id: str) -> None:
+    def _create_post(self, p: dict, created_at: float, event_id: str) -> None:
         with self._lock:
             self._conn.execute(
-                "INSERT OR IGNORE INTO topics (id, channel_id, title, body, author, status, created_at, event_id) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                (p["id"], p["channel_id"], p["title"], p.get("body", ""), p.get("author", ""), "open", created_at, event_id),
-            )
-            self._conn.commit()
-
-    def _set_topic_status(self, p: dict, created_at: float) -> None:
-        with self._lock:
-            self._conn.execute(
-                "UPDATE topics SET status = ? WHERE id = ?",
-                (p["status"], p["id"]),
-            )
-            self._conn.commit()
-
-    def _create_comment(self, p: dict, created_at: float, event_id: str) -> None:
-        with self._lock:
-            self._conn.execute(
-                "INSERT OR IGNORE INTO comments (id, topic_id, body, author, created_at, event_id) "
+                "INSERT OR IGNORE INTO posts (id, thread_id, body, author, created_at, event_id) "
                 "VALUES (?, ?, ?, ?, ?, ?)",
-                (p["id"], p["topic_id"], p["body"], p.get("author", ""), created_at, event_id),
+                (p["id"], p["thread_id"], p["body"], p.get("author", ""), created_at, event_id),
             )
             self._conn.commit()
 
-    def categories(self) -> list[dict]:
-        return self._rows("SELECT * FROM categories ORDER BY created_at, id")
+    def boards(self) -> list[dict]:
+        return self._rows("SELECT * FROM boards ORDER BY created_at, id")
 
-    def category(self, category_id: str) -> dict | None:
-        return self._row("SELECT * FROM categories WHERE id = ?", (category_id,))
+    def board(self, board_id: str) -> dict | None:
+        return self._row("SELECT * FROM boards WHERE id = ?", (board_id,))
 
-    def channels(self, category_id: str) -> list[dict]:
-        return self._rows("SELECT * FROM channels WHERE category_id = ? ORDER BY created_at, id", (category_id,))
-
-    def channel(self, channel_id: str) -> dict | None:
-        return self._row("SELECT * FROM channels WHERE id = ?", (channel_id,))
-
-    def topics(self, channel_id: str) -> list[dict]:
+    def threads(self, board_id: str) -> list[dict]:
         return self._rows(
-            "SELECT * FROM topics WHERE channel_id = ? ORDER BY created_at DESC, id", (channel_id,)
+            "SELECT * FROM threads WHERE board_id = ? ORDER BY created_at DESC, id", (board_id,)
         )
 
-    def topic(self, topic_id: str) -> dict | None:
-        return self._row("SELECT * FROM topics WHERE id = ?", (topic_id,))
+    def thread(self, thread_id: str) -> dict | None:
+        return self._row("SELECT * FROM threads WHERE id = ?", (thread_id,))
 
-    def comments(self, topic_id: str) -> list[dict]:
+    def posts(self, thread_id: str) -> list[dict]:
         return self._rows(
-            "SELECT * FROM comments WHERE topic_id = ? ORDER BY created_at, id", (topic_id,)
+            "SELECT * FROM posts WHERE thread_id = ? ORDER BY created_at, id", (thread_id,)
         )
+
+    def post(self, post_id: str) -> dict | None:
+        return self._row("SELECT * FROM posts WHERE id = ?", (post_id,))
 
     def upsert_peer(self, node_id: str, display_name: str, addr: str, last_seen: float) -> None:
         with self._lock:

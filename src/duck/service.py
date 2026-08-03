@@ -2,15 +2,10 @@ import uuid
 
 VERSION = "0.1.0"
 
-CHANNEL_KINDS = ("announcement", "issue", "pull_request")
-TOPIC_STATUSES = ("open", "closed", "merged")
-
 KINDS = {
-    "category": "category.create",
-    "channel": "channel.create",
-    "topic": "topic.create",
-    "comment": "comment.create",
-    "status": "topic.status",
+    "board": "board.create",
+    "thread": "thread.create",
+    "post": "post.create",
 }
 
 
@@ -37,75 +32,58 @@ class Service:
             "version": VERSION,
         }
 
-    def create_category(self, name, about="") -> dict:
+    def create_board(self, name, about="") -> dict:
         name = _require_str("name", name)
         payload = {"id": _id(), "name": name, "about": about or ""}
-        self.node.publish(KINDS["category"], payload)
-        return self.store.category(payload["id"])
+        self.node.publish(KINDS["board"], payload)
+        return self.store.board(payload["id"])
 
-    def list_categories(self) -> list[dict]:
-        return self.store.categories()
+    def list_boards(self) -> list[dict]:
+        return self.store.boards()
 
-    def create_channel(self, category_id, name, kind, about="") -> dict:
-        if self.store.category(category_id) is None:
-            raise ValueError("category not found")
-        kind = _require_str("kind", kind)
-        if kind not in CHANNEL_KINDS:
-            raise ValueError(f"kind must be one of {', '.join(CHANNEL_KINDS)}")
-        payload = {"id": _id(), "category_id": category_id, "name": _require_str("name", name), "kind": kind, "about": about or ""}
-        self.node.publish(KINDS["channel"], payload)
-        return self.store.channel(payload["id"])
+    def board(self, board_id) -> dict:
+        board = self.store.board(board_id)
+        if board is None:
+            raise ValueError("board not found")
+        return board
 
-    def list_channels(self, category_id) -> list[dict]:
-        return self.store.channels(category_id)
-
-    def create_topic(self, channel_id, title, body="") -> dict:
-        if self.store.channel(channel_id) is None:
-            raise ValueError("channel not found")
+    def create_thread(self, board_id, title, body="") -> dict:
+        if self.store.board(board_id) is None:
+            raise ValueError("board not found")
         payload = {
             "id": _id(),
-            "channel_id": channel_id,
+            "board_id": board_id,
             "title": _require_str("title", title),
             "body": body or "",
             "author": self.node.identity.display_name,
         }
-        self.node.publish(KINDS["topic"], payload)
-        return self.store.topic(payload["id"])
+        self.node.publish(KINDS["thread"], payload)
+        return self.store.thread(payload["id"])
 
-    def list_topics(self, channel_id) -> list[dict]:
-        return self.store.topics(channel_id)
+    def list_threads(self, board_id) -> list[dict]:
+        self.board(board_id)
+        return self.store.threads(board_id)
 
-    def topic(self, topic_id) -> dict:
-        topic = self.store.topic(topic_id)
-        if topic is None:
-            raise ValueError("topic not found")
-        return topic
+    def thread(self, thread_id) -> dict:
+        thread = self.store.thread(thread_id)
+        if thread is None:
+            raise ValueError("thread not found")
+        return thread
 
-    def set_topic_status(self, topic_id, status) -> dict:
-        topic = self.store.topic(topic_id)
-        if topic is None:
-            raise ValueError("topic not found")
-        status = _require_str("status", status)
-        if status not in TOPIC_STATUSES:
-            raise ValueError(f"status must be one of {', '.join(TOPIC_STATUSES)}")
-        payload = {"id": topic_id, "status": status}
-        self.node.publish(KINDS["status"], payload)
-        return self.store.topic(topic_id)
-
-    def create_comment(self, topic_id, body) -> dict:
-        if self.store.topic(topic_id) is None:
-            raise ValueError("topic not found")
+    def create_post(self, thread_id, body) -> dict:
+        if self.store.thread(thread_id) is None:
+            raise ValueError("thread not found")
         payload = {
             "id": _id(),
-            "topic_id": topic_id,
+            "thread_id": thread_id,
             "body": _require_str("body", body),
             "author": self.node.identity.display_name,
         }
-        self.node.publish(KINDS["comment"], payload)
-        return self.store.comments(topic_id)[-1]
+        self.node.publish(KINDS["post"], payload)
+        return self.store.post(payload["id"])
 
-    def list_comments(self, topic_id) -> list[dict]:
-        return self.store.comments(topic_id)
+    def list_posts(self, thread_id) -> list[dict]:
+        return self.store.posts(thread_id)
 
     def peers(self) -> list[dict]:
         return self.node.peers()
