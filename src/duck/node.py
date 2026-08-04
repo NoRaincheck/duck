@@ -1,6 +1,7 @@
 import logging
 import socket
 import time
+from typing import Self
 
 from duck import (
     config,
@@ -66,7 +67,7 @@ class Node:
         self.ingest(event, origin=None)
         return event
 
-    async def start(self) -> None:
+    async def start(self) -> Self:
         self.advertise_ip = self.advertise_ip or local_ip()
         self.mesh = mesh.Mesh(self)
         await self.mesh.start_relay(self.bind_host, self.relay_port)

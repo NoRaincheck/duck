@@ -143,12 +143,12 @@ class Store:
         )
 
     def events_by_id(self, ids: set[str]) -> list[dict]:
-        ids = list(ids)
-        if not ids:
+        id_list = list(ids)
+        if not id_list:
             return []
-        placeholders = ",".join("?" * len(ids))
+        placeholders = ",".join("?" * len(id_list))
         rows = self._rows(
-            f"SELECT * FROM events WHERE id IN ({placeholders})", tuple(ids)
+            f"SELECT * FROM events WHERE id IN ({placeholders})", tuple(id_list)
         )
         return [self.event_payload(r) for r in rows]
 

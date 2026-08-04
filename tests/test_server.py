@@ -23,11 +23,15 @@ async def test_api_and_gossip():
         bind_host="127.0.0.1", advertise_ip="127.0.0.1", display_name="other"
     ).start()
 
+    assert a.mesh is not None
+    assert b.mesh is not None
+    a_mesh = a.mesh
+    b_mesh = b.mesh
     if a.identity.node_id < b.identity.node_id:
-        await a.mesh.connect(b.identity.node_id, b.advertise_addr)
+        await a_mesh.connect(b.identity.node_id, b.advertise_addr)
     else:
-        await b.mesh.connect(a.identity.node_id, a.advertise_addr)
-    await wait_for(lambda: b.identity.node_id in a.mesh.sessions)
+        await b_mesh.connect(a.identity.node_id, a.advertise_addr)
+    await wait_for(lambda: b.identity.node_id in a_mesh.sessions)
 
     ts = TestServer(server.create_app(a))
     await ts.start_server()
@@ -79,7 +83,9 @@ async def test_api_and_gossip():
         assert {t["title"] for t in thread_r} == {"Hello", "no title here"}
 
         await wait_for(lambda: b.store.thread(thread["id"]) is not None)
-        assert b.store.thread(thread["id"])["title"] == "Hello"
+        thread_data = b.store.thread(thread["id"])
+        assert thread_data is not None
+        assert thread_data["title"] == "Hello"
         await wait_for(lambda: b.store.posts(thread["id"]) != [])
     finally:
         await client.close()

@@ -18,8 +18,8 @@ class Discovery:
         self.identity = identity
         self.advertise_addr = advertise_addr
         self.on_peer = None
-        self._send = None
-        self._recv = None
+        self._send: socket.socket | None = None
+        self._recv: socket.socket | None = None
         self._tasks: list[asyncio.Task] = []
 
     async def start(self) -> None:
@@ -43,6 +43,7 @@ class Discovery:
         self._tasks.append(loop.create_task(self._announce_loop(loop)))
 
     async def _receive_loop(self, loop: asyncio.AbstractEventLoop) -> None:
+        assert self._recv is not None
         while True:
             data, _addr = await loop.sock_recvfrom(self._recv, 2048)
             try:
@@ -64,6 +65,7 @@ class Discovery:
                 "display_name": self.identity.display_name,
                 "addr": self.advertise_addr,
             }
+            assert self._send is not None
             await loop.sock_sendto(
                 self._send, events.encode(msg), (config.MCAST_GROUP, config.MCAST_PORT)
             )

@@ -96,7 +96,7 @@ class Mesh:
 
     async def _on_hello(self, session: peer.PeerSession, msg: dict) -> None:
         node_id = msg.get("node_id")
-        if node_id == self.identity.node_id:
+        if not node_id or node_id == self.identity.node_id:
             await session.close()
             return
         self.store.upsert_peer(
