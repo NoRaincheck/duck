@@ -24,11 +24,15 @@ class Discovery:
 
     async def start(self) -> None:
         loop = asyncio.get_running_loop()
-        self._send = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
+        self._send = socket.socket(
+            socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP
+        )
         self._send.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 1)
         self._send.setblocking(False)
 
-        self._recv = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
+        self._recv = socket.socket(
+            socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP
+        )
         self._recv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self._recv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
         self._recv.bind(("", config.MCAST_PORT))
@@ -60,7 +64,9 @@ class Discovery:
                 "display_name": self.identity.display_name,
                 "addr": self.advertise_addr,
             }
-            await loop.sock_sendto(self._send, events.encode(msg), (config.MCAST_GROUP, config.MCAST_PORT))
+            await loop.sock_sendto(
+                self._send, events.encode(msg), (config.MCAST_GROUP, config.MCAST_PORT)
+            )
             await asyncio.sleep(config.LAUNCH_INTERVAL)
 
     async def stop(self) -> None:

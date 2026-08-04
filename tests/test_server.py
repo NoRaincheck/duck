@@ -16,8 +16,12 @@ async def wait_for(fn, timeout=3.0):
 
 @pytest.mark.asyncio
 async def test_api_and_gossip():
-    a = await node.Node(bind_host="127.0.0.1", advertise_ip="127.0.0.1", display_name="me").start()
-    b = await node.Node(bind_host="127.0.0.1", advertise_ip="127.0.0.1", display_name="other").start()
+    a = await node.Node(
+        bind_host="127.0.0.1", advertise_ip="127.0.0.1", display_name="me"
+    ).start()
+    b = await node.Node(
+        bind_host="127.0.0.1", advertise_ip="127.0.0.1", display_name="other"
+    ).start()
 
     if a.identity.node_id < b.identity.node_id:
         await a.mesh.connect(b.identity.node_id, b.advertise_addr)
@@ -42,14 +46,19 @@ async def test_api_and_gossip():
         r = await client.post("/api/boards", json={"name": ""})
         assert r.status == 400
 
-        r = await client.post("/api/threads", json={"board_id": board["id"], "title": "Hello", "body": "first thread"})
+        r = await client.post(
+            "/api/threads",
+            json={"board_id": board["id"], "title": "Hello", "body": "first thread"},
+        )
         assert r.status == 201
         thread = await r.json()
 
         r = await client.post("/api/threads", json={"board_id": "nope", "title": "x"})
         assert r.status == 400
 
-        r = await client.post("/api/threads", json={"board_id": board["id"], "body": "no title here"})
+        r = await client.post(
+            "/api/threads", json={"board_id": board["id"], "body": "no title here"}
+        )
         assert r.status == 201
         derived = await r.json()
         assert derived["title"] == "no title here"
@@ -57,7 +66,9 @@ async def test_api_and_gossip():
         r = await client.post("/api/threads", json={"board_id": board["id"]})
         assert r.status == 400
 
-        r = await client.post("/api/posts", json={"thread_id": thread["id"], "body": "first"})
+        r = await client.post(
+            "/api/posts", json={"thread_id": thread["id"], "body": "first"}
+        )
         assert r.status == 201
 
         r = await client.get(f"/api/threads/{thread['id']}")

@@ -8,17 +8,30 @@ from duck import node as node_mod, server, service
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="duck", description="Duck - a 4chan-style LAN messenger")
+    p = argparse.ArgumentParser(
+        prog="duck", description="Duck - a 4chan-style LAN messenger"
+    )
     p.add_argument("--name", help="display name announced on the LAN")
     p.add_argument("--store", default="duck.db", help="SQLite database file")
-    p.add_argument("--relay-port", type=int, default=0, help="relay TCP port (default: random)")
+    p.add_argument(
+        "--relay-port", type=int, default=0, help="relay TCP port (default: random)"
+    )
     p.add_argument("--iface", help="pin multicast discovery to a network interface")
-    p.add_argument("--peer", action="append", default=[], help="manual peer address host:port")
-    p.add_argument("--wait", type=float, default=0.0, help="seconds to dwell for gossip after an action")
+    p.add_argument(
+        "--peer", action="append", default=[], help="manual peer address host:port"
+    )
+    p.add_argument(
+        "--wait",
+        type=float,
+        default=0.0,
+        help="seconds to dwell for gossip after an action",
+    )
     sub = p.add_subparsers(dest="cmd", required=True)
 
     run = sub.add_parser("run", help="run the web UI server")
-    run.add_argument("--http", default="127.0.0.1:9080", help="bind address for the web UI")
+    run.add_argument(
+        "--http", default="127.0.0.1:9080", help="bind address for the web UI"
+    )
 
     sub.add_parser("list", help="list boards and their threads")
     sub.add_parser("peers", help="list discovered peers")
@@ -30,7 +43,9 @@ def build_parser() -> argparse.ArgumentParser:
     th = sub.add_parser("post", help="start a thread in a board")
     th.add_argument("board_id")
     th.add_argument("body")
-    th.add_argument("--title", default=None, help="thread title (default: first chars of body)")
+    th.add_argument(
+        "--title", default=None, help="thread title (default: first chars of body)"
+    )
 
     rp = sub.add_parser("reply", help="reply with a post in a thread")
     rp.add_argument("thread_id")
@@ -81,7 +96,9 @@ async def cmd_run(args) -> int:
     await runner.setup()
     site = web.TCPSite(runner, host, int(port))
     await site.start()
-    print(f"Duck {n.identity.display_name} -> http://{args.http}  relay {n.advertise_addr}")
+    print(
+        f"Duck {n.identity.display_name} -> http://{args.http}  relay {n.advertise_addr}"
+    )
     try:
         await asyncio.Event().wait()
     finally:
@@ -133,7 +150,9 @@ async def cmd_create_board(args) -> int:
 
 
 async def cmd_post(args) -> int:
-    return await _one_shot(args, lambda svc: svc.create_thread(args.board_id, args.title, args.body))
+    return await _one_shot(
+        args, lambda svc: svc.create_thread(args.board_id, args.title, args.body)
+    )
 
 
 async def cmd_reply(args) -> int:

@@ -47,7 +47,9 @@ async def _body(request) -> dict:
     try:
         return await request.json()
     except Exception:
-        raise web.HTTPBadRequest(text='{"error": "invalid JSON"}', content_type="application/json")
+        raise web.HTTPBadRequest(
+            text='{"error": "invalid JSON"}', content_type="application/json"
+        )
 
 
 async def info(request):
@@ -81,7 +83,9 @@ async def threads(request):
 async def create_thread(request):
     body = await _body(request)
     try:
-        row = _svc(request).create_thread(body.get("board_id"), body.get("title"), body.get("body"))
+        row = _svc(request).create_thread(
+            body.get("board_id"), body.get("title"), body.get("body")
+        )
     except ValueError as exc:
         return _json({"error": str(exc)}, status=400)
     return _json(row, status=201)
@@ -128,7 +132,7 @@ async def sse(request):
         while True:
             event = await queue.get()
             await response.write(f"data: {json.dumps(event)}\n\n".encode())
-    except (asyncio.CancelledError, ConnectionError):
+    except asyncio.CancelledError, ConnectionError:
         pass
     finally:
         unsubscribe()

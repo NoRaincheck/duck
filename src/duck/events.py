@@ -27,7 +27,9 @@ def event_id(kind: str, node_id: str, created_at: float, payload: dict) -> str:
     return hashlib.sha256(canonical(kind, node_id, created_at, payload)).hexdigest()
 
 
-def make_event(kind: str, node_id: str, payload: dict, created_at: float | None = None) -> dict:
+def make_event(
+    kind: str, node_id: str, payload: dict, created_at: float | None = None
+) -> dict:
     created_at = now() if created_at is None else created_at
     return {
         "id": event_id(kind, node_id, created_at, payload),

@@ -2,7 +2,14 @@ import logging
 import socket
 import time
 
-from duck import config, discovery, events, identity as identity_mod, mesh, store as store_mod
+from duck import (
+    config,
+    discovery,
+    events,
+    identity as identity_mod,
+    mesh,
+    store as store_mod,
+)
 
 log = logging.getLogger("duck.node")
 

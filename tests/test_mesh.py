@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from duck import events, node
+from duck import node
 
 
 async def wait_for(fn, timeout=3.0):
@@ -15,7 +15,9 @@ async def wait_for(fn, timeout=3.0):
 
 
 async def make_node(display_name):
-    n = node.Node(bind_host="127.0.0.1", advertise_ip="127.0.0.1", display_name=display_name)
+    n = node.Node(
+        bind_host="127.0.0.1", advertise_ip="127.0.0.1", display_name=display_name
+    )
     await n.start()
     return n
 
@@ -59,7 +61,12 @@ async def test_history_sync_on_connect():
         a.publish("board.create", {"id": "b", "name": "History"})
         a.publish(
             "post.create",
-            {"id": "po", "thread_id": "th", "body": "before connect", "author": "alpha"},
+            {
+                "id": "po",
+                "thread_id": "th",
+                "body": "before connect",
+                "author": "alpha",
+            },
         )
 
         await connect_pair(a, b)
@@ -82,12 +89,17 @@ async def test_self_heal_after_disconnect():
         await connect_pair(a, c)
 
         a.publish("board.create", {"id": "b", "name": "Mesh"})
-        await wait_for(lambda: b.store.board("b") is not None and c.store.board("b") is not None)
+        await wait_for(
+            lambda: b.store.board("b") is not None and c.store.board("b") is not None
+        )
 
         await b.stop()
         await wait_for(lambda: b.identity.node_id not in a.mesh.sessions)
 
-        a.publish("thread.create", {"id": "th", "board_id": "b", "title": "After drop", "author": "alpha"})
+        a.publish(
+            "thread.create",
+            {"id": "th", "board_id": "b", "title": "After drop", "author": "alpha"},
+        )
         await wait_for(lambda: c.store.thread("th") is not None)
         assert c.store.thread("th")["title"] == "After drop"
     finally:

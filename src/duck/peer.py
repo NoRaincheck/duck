@@ -37,7 +37,7 @@ class PeerSession:
             while True:
                 msg = await wire.read_msg(self.reader)
                 await self.mesh.on_message(self, msg)
-        except (asyncio.IncompleteReadError, ConnectionError, OSError):
+        except asyncio.IncompleteReadError, ConnectionError, OSError:
             pass
         except wire.ProtocolError:
             pass
@@ -49,5 +49,5 @@ class PeerSession:
         self.writer.close()
         try:
             await self.writer.wait_closed()
-        except (ConnectionError, OSError):
+        except ConnectionError, OSError:
             pass

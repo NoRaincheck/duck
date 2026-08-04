@@ -67,7 +67,15 @@ class Store:
             self._conn.execute(
                 "INSERT OR IGNORE INTO threads (id, board_id, title, body, author, created_at, event_id) "
                 "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                ("global/announcements", "global", "announcements", "Welcome to the global announcements board.", "system", now, ""),
+                (
+                    "global/announcements",
+                    "global",
+                    "announcements",
+                    "Welcome to the global announcements board.",
+                    "system",
+                    now,
+                    "",
+                ),
             )
             self._conn.commit()
 
@@ -113,7 +121,8 @@ class Store:
 
     def events_since(self, after: float) -> list[dict]:
         rows = self._rows(
-            "SELECT * FROM events WHERE created_at > ? ORDER BY created_at, id", (after,)
+            "SELECT * FROM events WHERE created_at > ? ORDER BY created_at, id",
+            (after,),
         )
         return [self.event_payload(r) for r in rows]
 
@@ -123,18 +132,24 @@ class Store:
         return event
 
     def event_ids(self, limit: int = 1000) -> set[str]:
-        rows = self._rows("SELECT id FROM events ORDER BY created_at DESC LIMIT ?", (limit,))
+        rows = self._rows(
+            "SELECT id FROM events ORDER BY created_at DESC LIMIT ?", (limit,)
+        )
         return {r["id"] for r in rows}
 
     def has_event(self, event_id: str) -> bool:
-        return self._row("SELECT 1 AS x FROM events WHERE id = ?", (event_id,)) is not None
+        return (
+            self._row("SELECT 1 AS x FROM events WHERE id = ?", (event_id,)) is not None
+        )
 
     def events_by_id(self, ids: set[str]) -> list[dict]:
         ids = list(ids)
         if not ids:
             return []
         placeholders = ",".join("?" * len(ids))
-        rows = self._rows(f"SELECT * FROM events WHERE id IN ({placeholders})", tuple(ids))
+        rows = self._rows(
+            f"SELECT * FROM events WHERE id IN ({placeholders})", tuple(ids)
+        )
         return [self.event_payload(r) for r in rows]
 
     def apply(self, event: dict) -> None:
@@ -171,7 +186,15 @@ class Store:
             self._conn.execute(
                 "INSERT OR IGNORE INTO threads (id, board_id, title, body, author, created_at, event_id) "
                 "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (p["id"], p["board_id"], p["title"], p.get("body", ""), p.get("author", ""), created_at, event_id),
+                (
+                    p["id"],
+                    p["board_id"],
+                    p["title"],
+                    p.get("body", ""),
+                    p.get("author", ""),
+                    created_at,
+                    event_id,
+                ),
             )
             self._conn.commit()
 
@@ -180,7 +203,14 @@ class Store:
             self._conn.execute(
                 "INSERT OR IGNORE INTO posts (id, thread_id, body, author, created_at, event_id) "
                 "VALUES (?, ?, ?, ?, ?, ?)",
-                (p["id"], p["thread_id"], p["body"], p.get("author", ""), created_at, event_id),
+                (
+                    p["id"],
+                    p["thread_id"],
+                    p["body"],
+                    p.get("author", ""),
+                    created_at,
+                    event_id,
+                ),
             )
             self._conn.commit()
 
@@ -192,7 +222,8 @@ class Store:
 
     def threads(self, board_id: str) -> list[dict]:
         return self._rows(
-            "SELECT * FROM threads WHERE board_id = ? ORDER BY created_at DESC, id", (board_id,)
+            "SELECT * FROM threads WHERE board_id = ? ORDER BY created_at DESC, id",
+            (board_id,),
         )
 
     def thread(self, thread_id: str) -> dict | None:
@@ -200,13 +231,16 @@ class Store:
 
     def posts(self, thread_id: str) -> list[dict]:
         return self._rows(
-            "SELECT * FROM posts WHERE thread_id = ? ORDER BY created_at, id", (thread_id,)
+            "SELECT * FROM posts WHERE thread_id = ? ORDER BY created_at, id",
+            (thread_id,),
         )
 
     def post(self, post_id: str) -> dict | None:
         return self._row("SELECT * FROM posts WHERE id = ?", (post_id,))
 
-    def upsert_peer(self, node_id: str, display_name: str, addr: str, last_seen: float) -> None:
+    def upsert_peer(
+        self, node_id: str, display_name: str, addr: str, last_seen: float
+    ) -> None:
         with self._lock:
             self._conn.execute(
                 "INSERT INTO peers (node_id, display_name, addr, last_seen) VALUES (?, ?, ?, ?) "
@@ -218,7 +252,10 @@ class Store:
 
     def peers(self, cutoff: float = 0.0) -> list[dict]:
         if cutoff:
-            return self._rows("SELECT * FROM peers WHERE last_seen >= ? ORDER BY last_seen DESC", (cutoff,))
+            return self._rows(
+                "SELECT * FROM peers WHERE last_seen >= ? ORDER BY last_seen DESC",
+                (cutoff,),
+            )
         return self._rows("SELECT * FROM peers ORDER BY last_seen DESC")
 
     def prune_peers(self, cutoff: float) -> None:

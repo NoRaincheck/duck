@@ -2,7 +2,7 @@ import asyncio
 import logging
 import time
 
-from duck import config, peer, wire
+from duck import config, peer
 
 log = logging.getLogger("duck.mesh")
 
@@ -78,7 +78,9 @@ class Mesh:
         return True
 
     def on_peer_announce(self, msg: dict) -> None:
-        self.store.upsert_peer(msg["node_id"], msg["display_name"], msg["addr"], time.time())
+        self.store.upsert_peer(
+            msg["node_id"], msg["display_name"], msg["addr"], time.time()
+        )
 
     async def on_message(self, session: peer.PeerSession, msg: dict) -> None:
         kind = msg.get("type")
@@ -97,7 +99,9 @@ class Mesh:
         if node_id == self.identity.node_id:
             await session.close()
             return
-        self.store.upsert_peer(node_id, msg.get("display_name", ""), msg.get("addr", ""), time.time())
+        self.store.upsert_peer(
+            node_id, msg.get("display_name", ""), msg.get("addr", ""), time.time()
+        )
         session.peer = msg
         existing = self.sessions.get(node_id)
         if existing and existing is not session:

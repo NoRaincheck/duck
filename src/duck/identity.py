@@ -12,7 +12,9 @@ class Identity:
             node_id = secrets.token_hex(16)
             store.meta_set("node_id", node_id)
         self.node_id = node_id
-        self.display_name = display_name or store.meta_get("display_name") or socket.gethostname()
+        self.display_name = (
+            display_name or store.meta_get("display_name") or socket.gethostname()
+        )
 
     def save_display_name(self) -> None:
         self._store.meta_set("display_name", self.display_name)

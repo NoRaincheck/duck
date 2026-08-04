@@ -7,7 +7,9 @@ def make_store():
 
 def test_dedup_by_event_id():
     s = make_store()
-    e = events.make_event("board.create", "node", {"id": "b1", "name": "Dev"}, created_at=1.0)
+    e = events.make_event(
+        "board.create", "node", {"id": "b1", "name": "Dev"}, created_at=1.0
+    )
     assert s.ingest(e) is True
     assert s.has_event(e["id"]) is True
     assert s.ingest(e) is False
@@ -17,7 +19,9 @@ def test_dedup_by_event_id():
 
 def test_full_ingest_flow():
     s = make_store()
-    first = events.make_event("board.create", "node", {"id": "b", "name": "Dev"}, created_at=1.0)
+    first = events.make_event(
+        "board.create", "node", {"id": "b", "name": "Dev"}, created_at=1.0
+    )
     s.ingest(first)
     th = events.make_event(
         "thread.create",

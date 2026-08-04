@@ -1,7 +1,6 @@
 import json
 import struct
 
-from duck import events
 
 HEADER = struct.Struct(">I")
 
