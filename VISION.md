@@ -1,0 +1,4 @@
+- Collaboration tools (like Slack Canvas) should be the default mode for long-running context
+- All other interactions should be ephemeral, shareable chat sessions — private by default between user and agent
+- Skills can be enabled/disabled per chat session
+- Skills are customisable and centrally shared across users (with support for local skills too)
