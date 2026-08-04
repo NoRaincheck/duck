@@ -67,7 +67,7 @@ class Store:
             self._conn.execute(
                 "INSERT OR IGNORE INTO threads (id, board_id, title, body, author, created_at, event_id) "
                 "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                ("global/announcements", "global", "announcements", "", "system", now, ""),
+                ("global/announcements", "global", "announcements", "Welcome to the global announcements board.", "system", now, ""),
             )
             self._conn.commit()
 

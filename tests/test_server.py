@@ -42,11 +42,19 @@ async def test_api_and_gossip():
         r = await client.post("/api/boards", json={"name": ""})
         assert r.status == 400
 
-        r = await client.post("/api/threads", json={"board_id": board["id"], "title": "Hello"})
+        r = await client.post("/api/threads", json={"board_id": board["id"], "title": "Hello", "body": "first thread"})
         assert r.status == 201
         thread = await r.json()
 
         r = await client.post("/api/threads", json={"board_id": "nope", "title": "x"})
+        assert r.status == 400
+
+        r = await client.post("/api/threads", json={"board_id": board["id"], "body": "no title here"})
+        assert r.status == 201
+        derived = await r.json()
+        assert derived["title"] == "no title here"
+
+        r = await client.post("/api/threads", json={"board_id": board["id"]})
         assert r.status == 400
 
         r = await client.post("/api/posts", json={"thread_id": thread["id"], "body": "first"})
@@ -57,7 +65,7 @@ async def test_api_and_gossip():
         assert (await r.json())["title"] == "Hello"
 
         thread_r = await (await client.get(f"/api/boards/{board['id']}/threads")).json()
-        assert thread_r[0]["title"] == "Hello"
+        assert {t["title"] for t in thread_r} == {"Hello", "no title here"}
 
         await wait_for(lambda: b.store.thread(thread["id"]) is not None)
         assert b.store.thread(thread["id"])["title"] == "Hello"

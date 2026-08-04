@@ -50,7 +50,7 @@ machine on the LAN that can reach the HTTP port.
 ```
 duck list                      # print the boards and their threads
 duck create-board Dev --about "..."
-duck post <board_id> "title" --body "..."
+duck post <board_id> "body" --title "title (optional)"
 duck reply <thread_id> "body"
 duck peers                     # discovered nodes
 ```
@@ -67,7 +67,7 @@ GET/POST /api/boards
 GET /api/boards/{id}/threads
 GET /api/threads/{id}
 GET /api/threads/{id}/posts
-POST /api/threads                     {"board_id","title","body"}
+POST /api/threads                     {"board_id","body","title"} (title optional, defaults to first chars of body)
 POST /api/posts                       {"thread_id","body"}
 GET  /api/peers
 GET  /api/events                      SSE stream of newly stored events

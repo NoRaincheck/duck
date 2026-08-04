@@ -2,6 +2,8 @@ import uuid
 
 VERSION = "0.1.0"
 
+TITLE_PREFIX = 50
+
 KINDS = {
     "board": "board.create",
     "thread": "thread.create",
@@ -47,14 +49,16 @@ class Service:
             raise ValueError("board not found")
         return board
 
-    def create_thread(self, board_id, title, body="") -> dict:
+    def create_thread(self, board_id, title=None, body=None) -> dict:
         if self.store.board(board_id) is None:
             raise ValueError("board not found")
+        body = _require_str("body", body)
+        title = (title or "").strip() or body[:TITLE_PREFIX]
         payload = {
             "id": _id(),
             "board_id": board_id,
-            "title": _require_str("title", title),
-            "body": body or "",
+            "title": title,
+            "body": body,
             "author": self.node.identity.display_name,
         }
         self.node.publish(KINDS["thread"], payload)

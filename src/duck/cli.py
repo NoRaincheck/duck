@@ -29,8 +29,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     th = sub.add_parser("post", help="start a thread in a board")
     th.add_argument("board_id")
-    th.add_argument("title")
-    th.add_argument("--body", default="")
+    th.add_argument("body")
+    th.add_argument("--title", default=None, help="thread title (default: first chars of body)")
 
     rp = sub.add_parser("reply", help="reply with a post in a thread")
     rp.add_argument("thread_id")
