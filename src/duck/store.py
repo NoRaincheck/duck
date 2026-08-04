@@ -1,6 +1,7 @@
 import json
 import sqlite3
 import threading
+import time
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -50,9 +51,25 @@ class Store:
         self._conn.row_factory = sqlite3.Row
         self._conn.executescript(SCHEMA)
         self._lock = threading.Lock()
+        self._seed_defaults()
 
     def close(self) -> None:
         self._conn.close()
+
+    def _seed_defaults(self) -> None:
+        now = time.time()
+        with self._lock:
+            self._conn.execute(
+                "INSERT OR IGNORE INTO boards (id, name, about, created_at, event_id) "
+                "VALUES (?, ?, ?, ?, ?)",
+                ("global", "global", "Global announcements and discussion", now, ""),
+            )
+            self._conn.execute(
+                "INSERT OR IGNORE INTO threads (id, board_id, title, body, author, created_at, event_id) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                ("global/announcements", "global", "announcements", "", "system", now, ""),
+            )
+            self._conn.commit()
 
     def _rows(self, sql: str, params: tuple = ()) -> list[dict]:
         with self._lock:

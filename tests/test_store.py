@@ -11,7 +11,8 @@ def test_dedup_by_event_id():
     assert s.ingest(e) is True
     assert s.has_event(e["id"]) is True
     assert s.ingest(e) is False
-    assert len(s.boards()) == 1
+    assert {b["id"] for b in s.boards()} == {"b1", "global"}
+    assert s.threads("global")[0]["title"] == "announcements"
 
 
 def test_full_ingest_flow():

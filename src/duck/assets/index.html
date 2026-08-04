@@ -1,37 +1,71 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Duck</title>
+<link rel="stylesheet" href="https://classless.de/classless.css">
+<style>
+  nav ul { align-items: center; }
+  nav .board-link { cursor: pointer; }
+  nav .board-link.active { color: var(--cemph); font-weight: 600; }
+  #meta { font-size: .85rem; color: var(--cdark); }
+  #board-about { color: var(--cdark); margin: 0 0 .5rem; }
+  li { overflow-wrap: break-word; }
+</style>
 </head>
 <body>
-<h1>Duck</h1>
-<div id="info"></div>
-<div id="peers">peers: loading...</div>
-<hr>
-<div>
-  <h2>Boards</h2>
-  <div id="boards"></div>
-  <form id="boardform"><input name="name" placeholder="name"><input name="about" placeholder="about"><button>+ board</button></form>
-</div>
-<div>
-  <h2 id="thread-title" hidden>Threads</h2>
-  <div id="threads"></div>
-  <form id="threadform" hidden>
-    <input name="board_id" type="hidden">
-    <input name="title" placeholder="title"><textarea name="body" placeholder="body"></textarea><button>+ thread</button>
+<nav>
+  <ul>
+    <li>Duck</li>
+    <li class="float-right sticky"><button id="newboard">+ Board</button></li>
+    <div id="boardnav"></div>
+  </ul>
+</nav>
+<p id="meta">
+  <span id="info"></span><br>
+  <span id="peers"></span>
+</p>
+<main>
+  <section id="board-section" hidden>
+    <h2 id="board-title"></h2>
+    <p id="board-about"></p>
+    <div id="threads"></div>
+    <form id="threadform" hidden>
+      <input name="board_id" type="hidden">
+      <input name="title" placeholder="title" required>
+      <textarea name="body" placeholder="body"></textarea>
+      <button>+ thread</button>
+    </form>
+  </section>
+  <section hidden>
+    <div id="thread"></div>
+    <form id="postform" hidden>
+      <input name="thread_id" type="hidden">
+      <textarea name="body" placeholder="reply" required></textarea>
+      <button>+ reply</button>
+    </form>
+  </section>
+</main>
+<dialog id="boarddialog">
+  <form id="boardform">
+    <h3>New Board</h3>
+    <label>Name
+      <input name="name" required>
+    </label>
+    <label>About
+      <input name="about">
+    </label>
+    <menu>
+      <button type="button" id="boardcancel">Cancel</button>
+      <button>Create</button>
+    </menu>
   </form>
-</div>
-<div>
-  <div id="thread"></div>
-  <form id="postform" hidden>
-    <input name="thread_id" type="hidden"><textarea name="body" placeholder="reply"></textarea><button>+ reply</button>
-  </form>
-</div>
+</dialog>
 <script>
 const state = { board: null, thread: null };
 const $ = (id) => document.getElementById(id);
-const esc = (s) => document.createTextNode(s ?? "");
+let boardsCache = [];
 
 function el(tag, attrs, children) {
   const n = document.createElement(tag);
@@ -50,39 +84,44 @@ async function api(path, method, body) {
 
 async function refreshInfo() {
   const i = await api("/api/info");
-  $("info").replaceChildren(el("span", {}, [`${i.display_name}  (${i.node_id.slice(0, 8)}) relay ${i.relay_addr} v${i.version}`]));
+  $("info").textContent = `${i.display_name} (${i.node_id.slice(0, 8)}) · relay ${i.relay_addr} · v${i.version}`;
 }
 
 async function refreshPeers() {
   const ps = await api("/api/peers");
-  $("peers").replaceChildren(el("span", {}, ["peers: "]), el("span", {}, ps.map(p => p.display_name).join(", ") || "none"));
+  $("peers").textContent = "peers: " + (ps.map(p => p.display_name).join(", ") || "none");
 }
 
 async function renderBoards() {
-  const boards = await api("/api/boards");
-  const list = boards.map(b => {
-    const link = el("a", { href: "#" }, [b.name]);
+  boardsCache = await api("/api/boards");
+  const nav = $("boardnav");
+  nav.replaceChildren();
+  for (const b of boardsCache) {
+    const link = el("a", { href: "#", class: "board-link" + (state.board === b.id ? " active" : "") }, [b.name]);
     link.onclick = (e) => { e.preventDefault(); selectBoard(b.id); };
-    return el("li", {}, [link, " ", el("small", {}, [`(${b.about})`])]);
-  });
-  $("boards").replaceChildren(el("ul", {}, list));
+    nav.appendChild(el("li", {}, [link]));
+  }
 }
 
 async function selectBoard(bid) {
   state.board = bid;
   state.thread = null;
+  const b = boardsCache.find(x => x.id === bid);
+  $("board-title").textContent = b ? b.name : bid;
+  $("board-about").textContent = b ? b.about : "";
+  $("board-section").hidden = false;
   $("threadform").hidden = false;
   $("threadform").board_id.value = bid;
-  $("thread-title").hidden = false;
   const threads = await api(`/api/boards/${bid}/threads`);
   const list = threads.map(t => {
-    const link = el("a", { href: "#" }, [`${t.title} — by ${t.author}`]);
+    const link = el("a", { href: "#" }, [t.title]);
     link.onclick = (e) => { e.preventDefault(); selectThread(t.id); };
-    return el("li", {}, [link]);
+    return el("li", {}, [link, " ", el("small", {}, [`by ${t.author}`])]);
   });
   $("threads").replaceChildren(el("ul", {}, list));
   $("thread").replaceChildren();
   $("postform").hidden = true;
+  renderBoards();
 }
 
 async function selectThread(tid) {
@@ -97,16 +136,47 @@ async function selectThread(tid) {
   $("thread").replaceChildren(title, op, el("ul", {}, list));
 }
 
-const forms = [["boardform", "/api/boards", () => ({ name: $("boardform").name.value, about: $("boardform").about.value })],
-               ["threadform", "/api/threads", () => ({ board_id: $("threadform").board_id.value, title: $("threadform").title.value, body: $("threadform").body.value })],
-               ["postform", "/api/posts", () => ({ thread_id: $("postform").thread_id.value, body: $("postform").body.value })]];
-for (const [fid, path, read] of forms) {
-  $(fid).onsubmit = async (e) => {
-    e.preventDefault();
-    try { await api(path, "POST", read()); } catch (err) { alert(err.message); }
+const dialog = $("boarddialog");
+$("newboard").onclick = () => dialog.showModal();
+$("boardcancel").onclick = () => dialog.close();
+$("boardform").onsubmit = async (e) => {
+  e.preventDefault();
+  try {
+    const b = await api("/api/boards", "POST", {
+      name: $("boardform").name.value.trim(),
+      about: $("boardform").about.value.trim(),
+    });
+    dialog.close();
+    $("boardform").reset();
     await refreshAll();
-  };
-}
+    await selectBoard(b.id);
+  } catch (err) { alert(err.message); }
+};
+
+$("threadform").onsubmit = async (e) => {
+  e.preventDefault();
+  try {
+    await api("/api/threads", "POST", {
+      board_id: $("threadform").board_id.value,
+      title: $("threadform").title.value.trim(),
+      body: $("threadform").body.value.trim(),
+    });
+    $("threadform").reset();
+  } catch (err) { alert(err.message); }
+  await refreshAll();
+};
+
+$("postform").onsubmit = async (e) => {
+  e.preventDefault();
+  try {
+    await api("/api/posts", "POST", {
+      thread_id: $("postform").thread_id.value,
+      body: $("postform").body.value.trim(),
+    });
+    $("postform").body.value = "";
+  } catch (err) { alert(err.message); }
+  await refreshAll();
+};
 
 async function refreshAll() {
   await refreshInfo();
